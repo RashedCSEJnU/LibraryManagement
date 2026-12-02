@@ -51,6 +51,20 @@ def list_books():
     return jsonify([row_to_dict(r) for r in rows]), 200
 
 
+@bp.route("/categories", methods=["GET"])
+def list_categories():
+    """List the distinct categories that exist across all books.
+
+    This is deliberately not derived from a filtered book list: the
+    frontend needs every category so that the filter dropdown keeps
+    offering all of them after one has been selected.
+    """
+    rows = get_db().execute(
+        "SELECT DISTINCT category FROM books ORDER BY category COLLATE NOCASE"
+    ).fetchall()
+    return jsonify([row["category"] for row in rows]), 200
+
+
 @bp.route("/books", methods=["POST"])
 def create_book():
     """Add a new book."""

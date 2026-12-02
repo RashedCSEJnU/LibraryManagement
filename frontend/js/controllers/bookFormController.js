@@ -17,7 +17,7 @@ angular.module("libraryApp").controller("BookFormController", [
         $scope.book = {
             title: "",
             author: "",
-            category: "",
+            category: "General",
             published_year: ""
         };
 
@@ -25,10 +25,38 @@ angular.module("libraryApp").controller("BookFormController", [
         $scope.minYear = 1900;
         $scope.maxYear = currentYear;
 
-        $scope.categories = [
-            "General", "Programming", "Software Engineering",
-            "Algorithms", "Fiction", "Business", "History", "Self Help"
-        ];
+        $scope.categories = [];
+
+        /**
+         * Add a category to the dropdown if it is not already there.
+         *
+         * "General" is the value the API falls back to when no category
+         * is supplied, so it is always available. The category of the book
+         * being edited is added too, so that a book whose category is not
+         * in the library-wide list still shows the right selection rather
+         * than an empty dropdown.
+         */
+        function addCategory(category) {
+            if (!category) { return; }
+            if ($scope.categories.indexOf(category) === -1) {
+                $scope.categories.push(category);
+                $scope.categories.sort(function (a, b) {
+                    var left = a.toLowerCase();
+                    var right = b.toLowerCase();
+                    if (left === right) { return 0; }
+                    return left < right ? -1 : 1;
+                });
+            }
+        }
+
+        // Load the categories that exist in the library so the dropdown
+        // offers exactly the same list as the filter on the book list.
+        BookService.categories()
+            .then(function (categories) {
+                $scope.categories = categories.slice();
+                addCategory("General");
+            })
+            .catch(function (err) { $scope.error = err.message; });
 
         // In edit mode, load the existing book to populate the form.
         if ($scope.isEdit) {
@@ -43,6 +71,10 @@ angular.module("libraryApp").controller("BookFormController", [
                     $scope.book.author = book.author;
                     $scope.book.category = book.category;
                     $scope.book.published_year = book.published_year;
+
+                    // The book may have a category that is no longer used by
+                    // any other book, so make sure it is selectable.
+                    addCategory(book.category);
                 })
                 .catch(function (err) { $scope.error = err.message; })
                 .finally(function () { $scope.loading = false; });

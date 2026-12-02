@@ -55,6 +55,12 @@ angular.module("libraryApp").factory("BookService", [
                     .catch(handleError);
             },
 
+            categories: function () {
+                return $http.get(base() + "/categories")
+                    .then(function (res) { return res.data; })
+                    .catch(handleError);
+            },
+
             create: function (book) {
                 return $http.post(base() + "/books", book)
                     .then(function (res) { return res.data; })

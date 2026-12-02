@@ -18,7 +18,7 @@ angular.module("libraryApp").controller("BookListController", [
         var searchTimer = null;
 
         /**
-         * Reload the list from the API and refresh the category dropdown.
+         * Reload the list from the API.
          */
         function load() {
             $scope.loading = true;
@@ -27,23 +27,31 @@ angular.module("libraryApp").controller("BookListController", [
             BookService.list($scope.search, $scope.category)
                 .then(function (books) {
                     $scope.books = books;
-
-                    // Rebuild the category filter from the loaded books so
-                    // it only offers categories that actually exist.
-                    var seen = {};
-                    $scope.categories = [];
-                    books.forEach(function (b) {
-                        if (b.category && !seen[b.category]) {
-                            seen[b.category] = true;
-                            $scope.categories.push(b.category);
-                        }
-                    });
                 })
                 .catch(function (err) {
                     $scope.error = err.message;
                 })
                 .finally(function () {
                     $scope.loading = false;
+                });
+        }
+
+        /**
+         * Load the full list of categories for the filter dropdown.
+         *
+         * The categories come from their own endpoint rather than from the
+         * books currently on screen. Deriving them from the filtered
+         * results would collapse the dropdown to a single entry as soon
+         * as a category was selected, leaving no way to switch to a
+         * different one.
+         */
+        function loadCategories() {
+            BookService.categories()
+                .then(function (categories) {
+                    $scope.categories = categories;
+                })
+                .catch(function (err) {
+                    $scope.error = err.message;
                 });
         }
 
@@ -62,7 +70,12 @@ angular.module("libraryApp").controller("BookListController", [
         $scope.deleteBook = function (book) {
             if (!window.confirm("Delete \"" + book.title + "\"?")) { return; }
             BookService.remove(book.id)
-                .then(function () { load(); })
+                .then(function () {
+                    load();
+                    // The last book in a category may have been removed,
+                    // so the dropdown has to be rebuilt.
+                    loadCategories();
+                })
                 .catch(function (err) { $scope.error = err.message; });
         };
 
@@ -103,5 +116,6 @@ angular.module("libraryApp").controller("BookListController", [
         };
 
         load();
+        loadCategories();
     }
 ]);

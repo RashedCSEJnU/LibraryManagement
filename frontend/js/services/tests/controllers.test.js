@@ -48,6 +48,7 @@ describe("Scope regression tests", function () {
             var scope = $rootScope.$new();
             $controller("BookFormController", { $scope: scope, $routeParams: $routeParams });
 
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction", "Programming"]);
             $httpBackend.expectGET("/api/books/7").respond(200, {
                 id: 7, title: "Old Title", author: "Old Author",
                 category: "Fiction", published_year: 1999
@@ -75,6 +76,7 @@ describe("Scope regression tests", function () {
             var scope = $rootScope.$new();
             $controller("BookFormController", { $scope: scope, $routeParams: $routeParams });
 
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction", "Programming"]);
             $httpBackend.expectGET("/api/books/7").respond(200, {
                 id: 7, title: "Old Title", author: "Old Author",
                 category: "Fiction", published_year: 1999
@@ -93,6 +95,7 @@ describe("Scope regression tests", function () {
             var scope = $rootScope.$new();
             $controller("BookFormController", { $scope: scope, $routeParams: $routeParams });
 
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction", "Programming"]);
             $httpBackend.expectGET("/api/books/7").respond(200, {
                 id: 7, title: "Old Title", author: "Old Author",
                 category: "Fiction", published_year: 1999
@@ -112,6 +115,67 @@ describe("Scope regression tests", function () {
         });
     });
 
+    describe("Category dropdown", function () {
+        it("keeps every category in the filter after one is selected", function () {
+            var scope = $rootScope.$new();
+            $controller("BookListController", { $scope: scope });
+
+            // The dropdown is populated from its own endpoint, not from
+            // the books that survived the filter.
+            $httpBackend.expectGET("/api/books").respond(200, [
+                { id: 1, title: "A", author: "A", category: "Fiction", published_year: 2001 }
+            ]);
+            $httpBackend.expectGET("/api/categories").respond(200, [
+                "Fiction", "History", "Programming"
+            ]);
+            $httpBackend.flush();
+
+            expect(scope.categories).toEqual(["Fiction", "History", "Programming"]);
+
+            // Now filter by Fiction. The list reloads with only Fiction
+            // books, but the dropdown must still offer all three.
+            scope.category = "Fiction";
+            scope.onCategoryChange();
+
+            $httpBackend.expectGET("/api/books?category=Fiction").respond(200, [
+                { id: 1, title: "A", author: "A", category: "Fiction", published_year: 2001 }
+            ]);
+            $httpBackend.flush();
+
+            expect(scope.books.length).toBe(1);
+            expect(scope.categories).toEqual(["Fiction", "History", "Programming"]);
+        });
+
+        it("offers General exactly once in the form dropdown", function () {
+            var scope = $rootScope.$new();
+            $controller("BookFormController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/categories").respond(200, [
+                "Fiction", "General", "Programming"
+            ]);
+            $httpBackend.flush();
+
+            var generalCount = scope.categories.filter(function (c) {
+                return c === "General";
+            }).length;
+            expect(generalCount).toBe(1);
+            expect(scope.book.category).toBe("General");
+        });
+
+        it("adds General when the library has no General book", function () {
+            var scope = $rootScope.$new();
+            $controller("BookFormController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction", "Programming"]);
+            $httpBackend.flush();
+
+            var generalCount = scope.categories.filter(function (c) {
+                return c === "General";
+            }).length;
+            expect(generalCount).toBe(1);
+        });
+    });
+
     describe("BookListController.confirmBorrow", function () {
         it("borrows using the borrower name passed in by the template", function () {
             var scope = $rootScope.$new();
@@ -121,6 +185,7 @@ describe("Scope regression tests", function () {
                 { id: 3, title: "Book A", author: "A", category: "Fiction",
                   published_year: 2001, is_borrowed: false, borrower_name: null }
             ]);
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction"]);
             $httpBackend.flush();
 
             // The template calls confirmBorrow(book, borrowerInput), where
@@ -139,6 +204,7 @@ describe("Scope regression tests", function () {
             $controller("BookListController", { $scope: scope });
 
             $httpBackend.expectGET("/api/books").respond(200, []);
+            $httpBackend.expectGET("/api/categories").respond(200, []);
             $httpBackend.flush();
 
             scope.confirmBorrow({ id: 3 }, "   ");

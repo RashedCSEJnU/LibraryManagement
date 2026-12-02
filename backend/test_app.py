@@ -327,6 +327,46 @@ def test_category_filter_is_case_insensitive(client):
     assert len(response.get_json()) == 1
 
 
+# --- Categories endpoint --------------------------------------------------
+
+def test_categories_lists_distinct_categories(client):
+    create_book(client, title="Clean Code", author="Martin", category="Programming")
+    create_book(client, title="Refactoring", author="Fowler", category="Programming")
+    create_book(client, title="1984", author="Orwell", category="Fiction")
+
+    response = client.get("/api/categories")
+    assert response.status_code == 200
+    assert sorted(response.get_json()) == ["Fiction", "Programming"]
+
+
+def test_categories_are_independent_of_the_book_filter(client):
+    """The dropdown must keep offering every category after filtering.
+
+    The frontend fetches this endpoint separately from the book list, so
+    it must not be narrowed down by a category filter.
+    """
+    create_book(client, title="Clean Code", author="Martin", category="Programming")
+    create_book(client, title="1984", author="Orwell", category="Fiction")
+
+    response = client.get("/api/categories")
+    assert response.status_code == 200
+    assert sorted(response.get_json()) == ["Fiction", "Programming"]
+
+
+def test_categories_empty_when_no_books(client):
+    response = client.get("/api/categories")
+    assert response.status_code == 200
+    assert response.get_json() == []
+
+
+def test_categories_reflect_deleted_books(client):
+    book_id = create_book(client, title="Ephemeral", author="Nobody", category="Temp")
+    assert "Temp" in client.get("/api/categories").get_json()
+
+    client.delete(f"/api/books/{book_id}")
+    assert "Temp" not in client.get("/api/categories").get_json()
+
+
 # --- General API behaviour ------------------------------------------------
 
 def test_health_endpoint(client):
