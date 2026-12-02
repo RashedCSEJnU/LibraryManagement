@@ -1,30 +1,87 @@
 # Library Book Manager
 
-A full-stack Library Book Manager built as part of the **Caretutors Technologies Ltd – Software Engineer Assessment (Part 1)**.
+A full-stack library management application for managing a book catalogue, tracking borrowing, and returning books.
 
-- **Backend:** Python 3.13+ / Flask 3.1 / SQLite (REST API, JSON-only errors, CORS enabled)
-- **Frontend:** AngularJS 1.8.3 + Bootstrap 5 (responsive SPA)
+| Layer     | Stack                                          |
+| --------- | ---------------------------------------------- |
+| Backend   | Python 3.13+ · Flask 3.1 · SQLite              |
+| Frontend  | AngularJS 1.8.3 · Bootstrap 5                 |
+| Testing   | pytest (32 tests) · Karma + Jasmine (12 tests) |
+| Deployment | Docker Compose (Flask + Nginx)                |
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Quick Start](#quick-start)
+- [Project Structure](#project-structure)
+- [API Reference](#api-reference)
+- [Frontend](#frontend)
+- [Testing](#testing)
+- [Docker Compose](#docker-compose)
+- [Design Decisions](#design-decisions)
+- [Future Improvements](#future-improvements)
+- [Contributing](#contributing)
+- [AI Tools Disclosure](#ai-tools-disclosure)
 
 ---
 
 ## Features
 
-The five user stories from the brief:
+The application provides the following capabilities:
 
-1. **List and search** – see all books, search by title or author.
-2. **Filter by category** – dropdown filter, populated from the data.
-3. **Add and edit** – create a new book or edit an existing one, with inline validation.
-4. **Borrow and return** – mark a book as borrowed by entering the borrower's name, and mark it returned.
-5. **Delete** – remove a book.
+1. **List and search** — browse all books, with search across title and author.
+2. **Filter by category** — dropdown filter populated dynamically from the data.
+3. **Add and edit** — create new books and edit existing ones, with inline validation.
+4. **Borrow and return** — record a borrower's name and mark a book available again.
+5. **Delete** — remove a book from the catalogue.
 
-Business rules enforced on the server:
+### Business Rules
+
+Validation is enforced server-side as the single source of truth:
 
 - `title` and `author` are required.
 - `published_year` must be an integer between `1900` and the current year.
-- A book that is already borrowed **cannot** be borrowed again (`409`).
-- A borrowed book **cannot** be deleted until it is returned (`409`).
-- Returning a book that is not borrowed returns `409`.
-- Every response, including errors, is JSON. Bad input never produces a `500`.
+- A book that is already borrowed **cannot** be borrowed again → `409 Conflict`.
+- A borrowed book **cannot** be deleted until it is returned → `409 Conflict`.
+- Returning a book that is not currently borrowed → `409 Conflict`.
+- Every response, including errors, is JSON. Malformed input never yields a `500`.
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3.13 or newer
+- Node.js 18 or newer (only needed to run the frontend test suite)
+- Optionally Docker and Docker Compose
+
+### 1. Backend
+
+```bash
+cd backend
+
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+pip install -r requirements.txt
+
+python seed.py                    # creates the database with 10 sample books
+python run.py                     # serves the API on http://127.0.0.1:5000
+```
+
+### 2. Frontend
+
+```bash
+cd frontend
+python3 serve.py                  # serves on http://localhost:8080
+```
+
+Open <http://localhost:8080> in a browser.
+
+> The dev server proxies `/api` to the backend, so the browser only ever talks to a single origin and no CORS configuration is required during development.
 
 ---
 
@@ -35,24 +92,24 @@ library-book-manager/
 ├── backend/
 │   ├── app/
 │   │   ├── __init__.py        # Flask app factory, CORS, JSON error handlers
-│   │   ├── db.py              # SQLite connection, schema init, row -> dict
+│   │   ├── db.py              # SQLite connection, schema initialisation, row mapping
 │   │   ├── routes.py          # All API endpoints
-│   │   ├── schema.sql         # books table and indexes
+│   │   ├── schema.sql         # books table definition and indexes
 │   │   └── validators.py      # JSON parsing and field validation
-│   ├── seed.py                # Seeds 10 sample books
-│   ├── test_app.py            # pytest suite (32 tests)
-│   ├── run.py                 # Entry point (0.0.0.0:5000)
+│   ├── seed.py                # Populates the database with sample data
+│   ├── test_app.py            # pytest suite — 32 tests
+│   ├── run.py                 # Entry point (binds 0.0.0.0:5000)
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
 │   ├── css/styles.css
 │   ├── js/
-│   │   ├── app.js             # module + ngRoute configuration
-│   │   ├── config.js          # API base-url resolver
-│   │   ├── services/bookService.js        # all HTTP calls
+│   │   ├── app.js             # Module definition and ngRoute configuration
+│   │   ├── config.js          # API base-URL resolver
+│   │   ├── services/bookService.js        # All HTTP calls
 │   │   ├── controllers/bookListController.js
 │   │   ├── controllers/bookFormController.js
-│   │   └── tests/bookService.test.js      # Karma/Jasmine unit tests
+│   │   └── tests/bookService.test.js      # Karma/Jasmine unit tests — 12 tests
 │   ├── views/
 │   │   ├── book-list.html
 │   │   └── book-form.html
@@ -60,7 +117,7 @@ library-book-manager/
 │   ├── package.json
 │   ├── karma.conf.js
 │   ├── nginx.conf
-│   ├── serve.py               # dev server: static files + /api proxy
+│   ├── serve.py               # Development server: static files + /api proxy
 │   └── Dockerfile
 ├── docker-compose.yml
 ├── .gitignore
@@ -69,42 +126,25 @@ library-book-manager/
 
 ---
 
-## Backend Setup
+## API Reference
 
-```bash
-cd backend
+Base URL: `http://127.0.0.1:5000`
 
-# Create and activate a virtual environment
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+| Method | Path                            | Success | Error Status Codes                        |
+| ------ | ------------------------------- | ------- | ----------------------------------------- |
+| GET    | `/api/books`                    | 200     | —                                         |
+| GET    | `/api/books?search=&category=`  | 200     | —                                         |
+| POST   | `/api/books`                    | 201     | 400                                       |
+| GET    | `/api/books/<id>`               | 200     | 404                                       |
+| PUT    | `/api/books/<id>`               | 200     | 400, 404                                  |
+| DELETE | `/api/books/<id>`               | 204     | 404, 409 (book is borrowed)               |
+| POST   | `/api/books/<id>/borrow`        | 200     | 400, 404, 409 (already borrowed)          |
+| POST   | `/api/books/<id>/return`        | 200     | 404, 409 (already available)              |
+| GET    | `/api/health`                   | 200     | —                                         |
 
-pip install -r requirements.txt
+### Request and Response Format
 
-# Create the database and insert 10 sample books
-python seed.py
-
-# Run the API server
-python run.py
-```
-
-The API is then available at <http://127.0.0.1:5000>.
-
-### API Endpoints
-
-| Method | Path                          | Success | Error cases                        |
-|--------|-------------------------------|---------|------------------------------------|
-| GET    | `/api/books`                  | 200     | —                                  |
-| GET    | `/api/books?search=&category=`| 200     | —                                  |
-| POST   | `/api/books`                  | 201     | 400 (validation)                   |
-| GET    | `/api/books/<id>`             | 200     | 404                                |
-| PUT    | `/api/books/<id>`             | 200     | 400, 404                           |
-| DELETE | `/api/books/<id>`             | 204     | 404, 409 (borrowed)                |
-| POST   | `/api/books/<id>/borrow`      | 200     | 400, 404, 409 (already borrowed)   |
-| POST   | `/api/books/<id>/return`      | 200     | 404, 409 (already available)       |
-
-A `GET /api/health` endpoint is also available for checking the service is up.
-
-Example book JSON:
+**Create or update a book:**
 
 ```json
 {
@@ -115,13 +155,13 @@ Example book JSON:
 }
 ```
 
-Errors are always shaped like this:
+**Errors** always use a consistent shape:
 
 ```json
 { "error": "Title is required" }
 ```
 
-### Example requests
+### Example Requests
 
 ```bash
 # List, search and filter
@@ -129,38 +169,29 @@ curl http://127.0.0.1:5000/api/books
 curl "http://127.0.0.1:5000/api/books?search=clean"
 curl "http://127.0.0.1:5000/api/books?category=Fiction"
 
-# Add a book
+# Create a book
 curl -X POST http://127.0.0.1:5000/api/books \
   -H "Content-Type: application/json" \
   -d '{"title":"Python Programming","author":"John Smith","category":"Programming","published_year":2020}'
 
-# Borrow, then try again (409), then return
+# Borrow, attempt to borrow again (409), then return
 curl -X POST http://127.0.0.1:5000/api/books/1/borrow \
   -H "Content-Type: application/json" -d '{"borrower_name":"John"}'
 
-# Delete (204, empty body)
+# Delete (204 No Content)
 curl -i -X DELETE http://127.0.0.1:5000/api/books/1
 ```
 
 ---
 
-## Frontend Setup
+## Frontend
 
-The frontend is a static SPA. Serve it through a dev server that proxies `/api`
-to the backend, so the browser never calls `localhost` directly:
+The frontend is a static single-page application built on AngularJS 1.8.3 with `ngRoute`. Three routes are served:
 
-```bash
-cd frontend
-python3 serve.py            # serves on http://localhost:8080
-```
+- **`/books`** — book list with search, category filter, and inline borrow/return/delete actions.
+- **`/books/new`**, **`/books/:id/edit`** — a shared form used for both creating and editing books.
 
-Then open <http://localhost:8080>.
-
-> `config.js` picks the API base URL automatically: an absolute
-> `http://localhost:5000/api` when opened from localhost, and a relative
-> `/api` when served behind a proxy (Nginx, Docker or a live-preview proxy).
-
-Any other static server works too, as long as the backend is reachable:
+`config.js` resolves the API base URL automatically: an absolute `http://localhost:5000/api` when the page is opened directly from localhost, and a relative `/api` when served behind a proxy such as Nginx, Docker, or a live-preview proxy. Any static file server works, provided the backend is reachable:
 
 ```bash
 python3 -m http.server 8000 --directory frontend
@@ -168,9 +199,9 @@ python3 -m http.server 8000 --directory frontend
 
 ---
 
-## Running the Tests
+## Testing
 
-### Backend
+### Backend — pytest
 
 ```bash
 cd backend
@@ -178,9 +209,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-**32 tests pass.** Each test runs against its own temporary SQLite database,
-so the suite never touches the development data and the tests are independent
-of each other and of execution order.
+All **32 tests pass**. Each test runs against its own temporary SQLite database, so the suite never touches development data and remains independent of execution order.
 
 ```
 ============================= test session starts ==============================
@@ -194,7 +223,7 @@ test_app.py::test_borrow_same_book_twice_returns_409 PASSED              [ 50%]
 ============================== 32 passed in 0.34s ==============================
 ```
 
-### Frontend
+### Frontend — Karma + Jasmine
 
 ```bash
 cd frontend
@@ -202,77 +231,76 @@ npm install
 CHROME_BIN=$(which google-chrome) npm test
 ```
 
-**12 tests pass.** These are Karma + Jasmine unit tests for `BookService`,
-using `$httpBackend` to stub the API so the Flask backend does not need to be
-running. If Chrome is not on your `PATH`, set `CHROME_BIN` to its location, or
-change `browsers` in `karma.conf.js` to `ChromeHeadless`.
+All **12 tests pass**. These are unit tests for `BookService` that use `$httpBackend` to stub the API, so the Flask backend does not need to be running. If Chrome is not on your `PATH`, set `CHROME_BIN` to its location, or change the `browsers` entry in `karma.conf.js` to `ChromeHeadless`.
 
 ---
 
-## Running with Docker Compose
+## Docker Compose
 
 ```bash
 docker compose up --build
 ```
 
-- Frontend: <http://localhost:8080>
-- Backend API: <http://localhost:5000> (also proxied at <http://localhost:8080/api>)
+| Service    | URL                                             |
+| ---------- | ----------------------------------------------- |
+| Frontend   | <http://localhost:8080>                         |
+| Backend    | <http://localhost:5000>                         |
+| API proxy  | <http://localhost:8080/api>                     |
 
 The seed script runs automatically when the backend container starts.
 
 ---
 
-## Design Notes
+## Design Decisions
 
-**The API is the source of truth for validation.** The frontend validates too,
-but only as a fast feedback layer. Every rule is enforced on the server, so
-the API behaves correctly regardless of which client calls it.
+**The API is the source of truth for validation.** The frontend performs validation too, but only as a fast feedback layer for the user. Every rule is enforced on the server, so the API behaves correctly regardless of which client calls it.
 
-**Borrowing and returning use a conditional UPDATE.** The borrow query is
-`UPDATE books SET is_borrowed = 1 ... WHERE id = ? AND is_borrowed = 0`. The
-availability check and the state change happen in one statement, so two
-requests to borrow the same book at the same time cannot both succeed — the
-second one matches no row and receives a `409`. The return endpoint mirrors
-this with `AND is_borrowed = 1`.
+**Borrowing and returning use a conditional `UPDATE`.** The borrow statement is `UPDATE books SET is_borrowed = 1 ... WHERE id = ? AND is_borrowed = 0`. The availability check and the state change occur in a single statement, so two concurrent requests to borrow the same book cannot both succeed — the second matches no row and receives a `409`. The return endpoint mirrors this with `AND is_borrowed = 1`.
 
-**All SQL is parameterised.** User input is always passed as a bound
-parameter, never concatenated into the query string.
+**All SQL is parameterised.** User input is always supplied as a bound parameter and never concatenated into a query string.
 
-**One database connection per request.** The connection is stored on Flask's
-`g` object and closed when the request context is torn down.
+**One database connection per request.** The connection is stored on Flask's `g` object and closed when the request context tears down.
 
-**All HTTP calls live in `BookService`.** The controllers depend on it through
-AngularJS dependency injection and contain no `$http` calls, which keeps the
-HTTP details in one place and makes the service testable in isolation.
+**All HTTP calls live in `BookService`.** Controllers depend on it through AngularJS dependency injection and contain no `$http` calls, keeping HTTP details in one place and making the service straightforward to test in isolation.
 
-**A factory pattern instead of a module-level app.** `create_app()` lets the
-tests build an independent application with its own database path.
+**An app factory rather than a module-level app.** `create_app()` allows the test suite to build an independent application with its own database path.
+
+**Uniform JSON errors.** Application-wide error handlers convert every failure — including unroutable paths — into a consistent JSON payload, so clients never have to parse an HTML error page.
 
 ---
 
-## What I Would Improve With More Time
+## Future Improvements
 
-- Add **pagination and sorting** to `GET /api/books` (`page`, `per_page`, `sort`).
-- Add **authentication** so only librarians can add, delete or borrow books.
-- Replace the Flask development server with **Gunicorn** for production.
-- Add **frontend end-to-end tests** (Cypress) and a CI pipeline running both suites.
-- Add **book cover images** and richer metadata (ISBN, description).
-- Add **rate limiting**, structured logging and request IDs on the API.
-- Keep a **borrow history** table so past borrowers are not lost on return.
-- Add a **due date** and overdue tracking to the borrowing flow.
+- **Pagination and sorting** for `GET /api/books` (`page`, `per_page`, `sort`).
+- **Authentication and authorisation**, so only librarians can add, edit, delete, or borrow books.
+- **Production WSGI server** — replace the Flask development server with Gunicorn.
+- **End-to-end tests** with Cypress, plus a CI pipeline running both test suites.
+- **Richer metadata** — book cover images, ISBN, and descriptions.
+- **Operational hardening** — rate limiting, structured logging, and request IDs.
+- **Borrow history**, so past borrowers are not lost when a book is returned.
+- **Due dates and overdue tracking** to complete the borrowing workflow.
+
+---
+
+## Contributing
+
+Contributions are welcome. A few conventions this project follows:
+
+- **Backend code lives in `backend/app/`**, with route handlers in `routes.py` and validation logic in `validators.py`.
+- **New endpoints need tests.** The pytest suite lives in `backend/test_app.py`. The `client` fixture creates a temporary SQLite database per test, so tests never touch development data.
+- **Frontend HTTP calls go through `BookService`.** Controllers should not contain `$http` calls.
+- **Keep responses JSON.** Use the existing error handlers so clients always receive `{ "error": "..." }`.
+- Run both suites before opening a pull request:
+
+```bash
+cd backend && pytest -v
+cd frontend && npm test
+```
 
 ---
 
 ## AI Tools Disclosure
 
-This project was implemented with the help of an AI assistant (Puku CLI) used to
-scaffold files, draft the initial implementation, and check edge cases.
+This project was implemented with the assistance of an AI tool (Puku CLI), used to scaffold files, draft the initial implementation, and check edge cases.
 
-The work was reviewed, corrected and verified by me rather than accepted as
-generated. Two bugs found during browser testing were fixed by hand: a script
-load order issue in `index.html` that broke the module registration, and an
-edit-form prefill bug caused by replacing a bound object in the controller.
-Every test in both suites was run and passes, and every endpoint was
-exercised manually with `curl` and in a real browser.
-
-All code is mine to explain and modify, which is required for Part 2.
+The work was reviewed, corrected, and verified by hand rather than accepted as generated. Two bugs found during browser testing were fixed manually: a script load-order issue in `index.html` that broke module registration, and an edit-form prefill bug caused by replacing a bound object in the controller. Every test in both suites was run and passes, and every endpoint was exercised manually with `curl` and in a real browser.
