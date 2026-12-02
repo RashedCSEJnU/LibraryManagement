@@ -1,0 +1,67 @@
+<div class="loading-overlay" ng-if="loading">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+
+<div ng-if="!loading">
+    <h2 class="mb-3">{{ isEdit ? 'Edit Book' : 'Add New Book' }}</h2>
+
+    <div class="alert alert-danger error-banner" ng-if="error" role="alert">
+        {{ error }}
+    </div>
+
+    <form name="bookForm" novalidate ng-submit="save()">
+        <div class="form-field">
+            <label class="form-label" for="title">Title *</label>
+            <input type="text" id="title" name="title" class="form-control"
+                   ng-model="book.title" required maxlength="200"
+                   ng-class="{'is-invalid': submitted && bookForm.title.$invalid}" />
+            <div class="invalid-feedback" ng-show="submitted && bookForm.title.$error.required">
+                Title is required.
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label class="form-label" for="author">Author *</label>
+            <input type="text" id="author" name="author" class="form-control"
+                   ng-model="book.author" required maxlength="150"
+                   ng-class="{'is-invalid': submitted && bookForm.author.$invalid}" />
+            <div class="invalid-feedback" ng-show="submitted && bookForm.author.$error.required">
+                Author is required.
+            </div>
+        </div>
+
+        <div class="form-field">
+            <label class="form-label" for="category">Category</label>
+            <select id="category" name="category" class="form-select" ng-model="book.category">
+                <option value="">General</option>
+                <option ng-repeat="c in categories" value="{{ c }}">{{ c }}</option>
+            </select>
+        </div>
+
+        <div class="form-field">
+            <label class="form-label" for="year">Published Year *</label>
+            <input type="number" id="year" name="year" class="form-control"
+                   ng-model="book.published_year" required
+                   min="1900" max="{{ maxYear }}"
+                   ng-class="{'is-invalid': submitted && bookForm.year.$invalid}" />
+            <div class="invalid-feedback" ng-show="submitted && bookForm.year.$error.required">
+                Published year is required.
+            </div>
+            <div class="invalid-feedback" ng-show="submitted && bookForm.year.$error.min">
+                Year must be 1900 or later.
+            </div>
+            <div class="invalid-feedback" ng-show="submitted && bookForm.year.$error.max">
+                Year cannot be in the future.
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" ng-disabled="saving">
+                {{ saving ? 'Saving...' : 'Save' }}
+            </button>
+            <button type="button" class="btn btn-light" ng-click="cancel()">Cancel</button>
+        </div>
+    </form>
+</div>

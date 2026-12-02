@@ -1,0 +1,71 @@
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3">
+    <h2 class="mb-2 mb-md-0">Books</h2>
+    <a class="btn btn-primary btn-sm" href="#!/books/new">+ Add Book</a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-12 col-md-8">
+        <input type="text" class="form-control" placeholder="Search by title or author..."
+               ng-model="search" ng-change="onSearch()" />
+    </div>
+    <div class="col-12 col-md-4">
+        <select class="form-select" ng-model="category" ng-change="onCategoryChange()"
+                ng-options="c as c for c in categories">
+            <option value="">All categories</option>
+        </select>
+    </div>
+</div>
+
+<div class="alert alert-danger error-banner" ng-if="error" role="alert">
+    {{ error }}
+</div>
+
+<div class="loading-overlay" ng-if="loading">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+
+<div class="empty-state" ng-if="!loading && books.length === 0 && !error">
+    <p>No books found. Try a different search or add a new book.</p>
+</div>
+
+<div class="row g-3" ng-if="!loading && books.length > 0">
+    <div class="col-12 col-md-6 col-lg-4" ng-repeat="book in books">
+        <div class="card book-card h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h5 class="card-title mb-1">{{ book.title }}</h5>
+                    <span class="badge"
+                          ng-class="book.is_borrowed ? 'badge-borrowed' : 'badge-available'">
+                        {{ book.is_borrowed ? 'Borrowed' : 'Available' }}
+                    </span>
+                </div>
+                <p class="card-subtitle text-muted mb-1">{{ book.author }}</p>
+                <p class="mb-1">
+                    <span class="badge bg-secondary">{{ book.category }}</span>
+                    <span class="ms-1">· {{ book.published_year }}</span>
+                </p>
+                <p class="borrower-tag" ng-if="book.is_borrowed">
+                    Borrowed by: {{ book.borrower_name }}
+                </p>
+
+                <div class="mt-auto book-actions d-flex flex-wrap gap-2 pt-2">
+                    <button class="btn btn-outline-secondary btn-sm" ng-click="editBook(book.id)">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm" ng-click="deleteBook(book)">Delete</button>
+                    <button class="btn btn-warning btn-sm" ng-if="!book.is_borrowed" ng-click="openBorrow(book)">Borrow</button>
+                    <button class="btn btn-success btn-sm" ng-if="book.is_borrowed" ng-click="returnBook(book)">Return</button>
+                </div>
+
+                <div class="mt-2" ng-if="borrowingId === book.id">
+                    <input type="text" class="form-control form-control-sm mb-2"
+                           placeholder="Borrower name" ng-model="borrowerInput" />
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-warning btn-sm" ng-click="confirmBorrow(book)">Confirm</button>
+                        <button class="btn btn-light btn-sm" ng-click="cancelBorrow()">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
