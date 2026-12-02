@@ -1,0 +1,28 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.db
+*.sqlite3
+*.sqlite3-journal
+
+# Node / Frontend
+node_modules/
+npm-debug.log*
+coverage/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local reference documents (assessment brief and implementation notes).
+# These are working aids, not part of the submitted application.
+FULL_PROJECT_CODE.md
+caretutors_library_book_manager_backend_guide.md
+*.pdf
