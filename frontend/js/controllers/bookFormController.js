@@ -35,12 +35,14 @@ angular.module("libraryApp").controller("BookFormController", [
             $scope.loading = true;
             BookService.get(bookId)
                 .then(function (book) {
-                    $scope.book = {
-                        title: book.title,
-                        author: book.author,
-                        category: book.category,
-                        published_year: book.published_year
-                    };
+                    // Assign to the existing object's properties rather than
+                    // replacing $scope.book with a new object. The form
+                    // inputs bind to this object by reference, so replacing
+                    // it would leave the fields bound to the old, empty one.
+                    $scope.book.title = book.title;
+                    $scope.book.author = book.author;
+                    $scope.book.category = book.category;
+                    $scope.book.published_year = book.published_year;
                 })
                 .catch(function (err) { $scope.error = err.message; })
                 .finally(function () { $scope.loading = false; });
