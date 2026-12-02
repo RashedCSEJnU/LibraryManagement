@@ -6,7 +6,7 @@ A full-stack library management application for managing a book catalogue, track
 | --------- | ---------------------------------------------- |
 | Backend   | Python 3.13+ · Flask 3.1 · SQLite              |
 | Frontend  | AngularJS 1.8.3 · Bootstrap 5                 |
-| Testing   | pytest (32 tests) · Karma + Jasmine (12 tests) |
+| Testing   | pytest (36 tests) · Karma + Jasmine (24 tests) |
 | Deployment | Docker Compose (Flask + Nginx)                |
 
 ---
@@ -32,7 +32,7 @@ A full-stack library management application for managing a book catalogue, track
 The application provides the following capabilities:
 
 1. **List and search** — browse all books, with search across title and author.
-2. **Filter by category** — dropdown filter populated dynamically from the data.
+2. **Filter by category** — dropdown filter populated dynamically from the data, defaulting to "All categories".
 3. **Add and edit** — create new books and edit existing ones, with inline validation.
 4. **Borrow and return** — record a borrower's name and mark a book available again.
 5. **Delete** — remove a book from the catalogue.
@@ -95,7 +95,26 @@ If the backend runs on a different machine, point the dev server at it:
 BACKEND_URL=http://10.0.0.5:5000 python3 serve.py
 ```
 
+The dev server also accepts a port argument, for example `python3 serve.py 9000`. If the port is already taken it reports the process holding it instead of failing with a traceback.
+
+#### Routing
+
+The app uses AngularJS **hashbang routing**, so the browser URL carries the route in the fragment:
+
+| URL                       | Screen                     |
+| ------------------------- | -------------------------- |
+| `http://localhost:8080/`  | redirects to `#!/books`    |
+| `http://localhost:8080/#!/books` | book list          |
+| `http://localhost:8080/#!/books/new` | add-book form  |
+| `http://localhost:8080/#!/books/<id>/edit` | edit-book form |
+
+Opening the bare root redirects to `#!/books` because there is no landing route — the book list is the default screen. The hashbang prefix is deliberate: it means the static server needs no SPA rewrite rules, so the Nginx image, Docker Compose, and the local `serve.py` all serve the app without extra configuration.
+
 #### Troubleshooting
+
+**The page loads but the changes I just made are not showing.**
+
+The dev server sends no cache-busting headers, so the browser may serve a stale copy of the JavaScript. Hard-reload the page (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> in Chrome) after editing anything under `frontend/`.
 
 **`400 Bad request version` appears in the Flask log, with binary gibberish in the request line.**
 
@@ -123,7 +142,7 @@ library-book-manager/
 │   │   ├── schema.sql         # books table definition and indexes
 │   │   └── validators.py      # JSON parsing and field validation
 │   ├── seed.py                # Populates the database with sample data
-│   ├── test_app.py            # pytest suite — 32 tests
+│   ├── test_app.py            # pytest suite — 36 tests
 │   ├── run.py                 # Entry point (binds 0.0.0.0:5000)
 │   ├── requirements.txt
 │   └── Dockerfile
@@ -135,7 +154,9 @@ library-book-manager/
 │   │   ├── services/bookService.js        # All HTTP calls
 │   │   ├── controllers/bookListController.js
 │   │   ├── controllers/bookFormController.js
-│   │   └── tests/bookService.test.js      # Karma/Jasmine unit tests — 12 tests
+│   │   └── services/tests/
+│   │       ├── bookService.test.js        # Karma/Jasmine unit tests
+│   │       └── controllers.test.js         # Karma/Jasmine controller tests
 │   ├── views/
 │   │   ├── book-list.html
 │   │   └── book-form.html
@@ -166,8 +187,28 @@ Base URL: `http://127.0.0.1:5000`
 | DELETE | `/api/books/<id>`               | 204     | 404, 409 (book is borrowed)               |
 | POST   | `/api/books/<id>/borrow`        | 200     | 400, 404, 409 (already borrowed)          |
 | POST   | `/api/books/<id>/return`        | 200     | 404, 409 (already available)              |
+| GET    | `/api/categories`               | 200     | —                                         |
 | GET    | `/api/health`                   | 200     | —                                         |
 | GET    | `/`                             | 200     | —                                         |
+
+### Filtering
+
+`GET /api/books` accepts two optional query parameters, and both may be combined:
+
+| Parameter  | Behaviour                                                        |
+| ---------- | ---------------------------------------------------------------- |
+| `search`   | Case-insensitive substring match against the **title or author**. |
+| `category` | Exact category match (case-insensitive).                          |
+
+Omitting `category` — or passing it empty — returns books of every category. This is what the "All categories" entry in the filter dropdown sends.
+
+`GET /api/categories` returns the distinct categories across **all** books, as a JSON array of strings:
+
+```json
+["Business", "Fiction", "General", "History", "Programming", "Self Help"]
+```
+
+It is deliberately not derived from a filtered book list: the frontend needs the full set so the filter dropdown keeps offering every category after one has been selected.
 
 ### Request and Response Format
 
@@ -195,6 +236,10 @@ Base URL: `http://127.0.0.1:5000`
 curl http://127.0.0.1:5000/api/books
 curl "http://127.0.0.1:5000/api/books?search=clean"
 curl "http://127.0.0.1:5000/api/books?category=Fiction"
+curl "http://127.0.0.1:5000/api/books?search=clean&category=Programming"
+
+# Distinct categories, for the filter dropdown
+curl http://127.0.0.1:5000/api/categories
 
 # Create a book
 curl -X POST http://127.0.0.1:5000/api/books \
@@ -226,6 +271,14 @@ Because every deployment this project ships — the Nginx image, Docker Compose,
 python3 -m http.server 8000 --directory frontend
 ```
 
+### The Category Filter Dropdown
+
+Both the list filter and the add/edit form render their category dropdown from an explicitly built list of `{ label, value }` options, rather than letting `ng-options` derive it.
+
+This is deliberate. With `ng-options`, AngularJS takes over the entire `<select>` and rebuilds its `<option>` elements, so a hand-written "All categories" option is not a real entry — it only influences how an unmatched model value is rendered. Because the filter's model starts as the empty string (the value that means "no filter"), and the empty string is not a member of the categories array, AngularJS inserts a synthetic *unknown option* at the top of the list. Being first, it becomes the selected one and renders with an empty label, so the dropdown appears blank. Deriving the options by hand keeps "All categories" a genuine, selectable first entry, and gives every option the plain category string as its value instead of the `string:Fiction` form `ng-options` produces.
+
+The options are always rebuilt from the full category list, so selecting a category never narrows the dropdown — the user can always switch to a different one, or back to "All categories".
+
 ---
 
 ## Testing
@@ -238,18 +291,18 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-All **32 tests pass**. Each test runs against its own temporary SQLite database, so the suite never touches development data and remains independent of execution order.
+All **36 tests pass**. Each test runs against its own temporary SQLite database, so the suite never touches development data and remains independent of execution order.
 
 ```
 ============================= test session starts ==============================
 platform linux -- Python 3.14.4, pytest-8.3.4
-collected 32 items
+collected 36 items
 
-test_app.py::test_add_book_returns_201 PASSED                            [  3%]
+test_app.py::test_add_book_returns_201 PASSED                            [  2%]
 test_app.py::test_invalid_input_returns_400 PASSED                       [ 25%]
 test_app.py::test_borrow_same_book_twice_returns_409 PASSED              [ 50%]
 ...
-============================== 32 passed in 0.34s ==============================
+============================== 36 passed in 0.39s ==============================
 ```
 
 ### Frontend — Karma + Jasmine
@@ -260,7 +313,9 @@ npm install
 CHROME_BIN=$(which google-chrome) npm test
 ```
 
-All **12 tests pass**. These are unit tests for `BookService` that use `$httpBackend` to stub the API, so the Flask backend does not need to be running. If Chrome is not on your `PATH`, set `CHROME_BIN` to its location, or change the `browsers` entry in `karma.conf.js` to `ChromeHeadless`.
+All **24 tests pass**. These are unit tests for `BookService` and for the two controllers, using `$httpBackend` to stub the API, so the Flask backend does not need to be running. If Chrome is not on your `PATH`, set `CHROME_BIN` to its location, or change the `browsers` entry in `karma.conf.js` to `ChromeHeadless`.
+
+The controller tests are regression tests for a class of AngularJS bug worth knowing about: `ng-if` and `ng-repeat` each create a **child scope**, so a form controller published onto a child scope, or text typed into a repeated input, is not visible on the controller's own scope. The templates therefore pass the values in explicitly (`save(bookForm)`, `confirmBorrow(book, borrowerInput)`) instead of relying on the controller reading them from `$scope`.
 
 ---
 
@@ -291,6 +346,10 @@ The seed script runs automatically when the backend container starts.
 **One database connection per request.** The connection is stored on Flask's `g` object and closed when the request context tears down.
 
 **All HTTP calls live in `BookService`.** Controllers depend on it through AngularJS dependency injection and contain no `$http` calls, keeping HTTP details in one place and making the service straightforward to test in isolation.
+
+**Category dropdown options are built explicitly, not derived by `ng-options`.** See [The Category Filter Dropdown](#the-category-filter-dropdown) for why: `ng-options` discards a hand-written "All categories" option and substitutes a blank synthetic entry, which made the filter appear empty.
+
+**The frontend treats the API as the source of truth for validation.** The browser-side checks are a fast feedback layer only; every rule is re-enforced server-side.
 
 **An app factory rather than a module-level app.** `create_app()` allows the test suite to build an independent application with its own database path.
 
@@ -332,4 +391,12 @@ cd frontend && npm test
 
 This project was implemented with the assistance of an AI tool (Puku CLI), used to scaffold files, draft the initial implementation, and check edge cases.
 
-The work was reviewed, corrected, and verified by hand rather than accepted as generated. Two bugs found during browser testing were fixed manually: a script load-order issue in `index.html` that broke module registration, and an edit-form prefill bug caused by replacing a bound object in the controller. Every test in both suites was run and passes, and every endpoint was exercised manually with `curl` and in a real browser.
+The work was reviewed, corrected, and verified by hand rather than accepted as generated. The bugs found and fixed manually during browser and test verification were:
+
+- a script load-order issue in `index.html` that broke module registration;
+- an edit-form prefill bug caused by replacing a bound object in the controller;
+- two AngularJS child-scope bugs, where a form controller and a repeated borrower input were invisible to their controllers;
+- a blank category filter dropdown, caused by `ng-options` discarding the hand-written "All categories" option and substituting a blank synthetic entry;
+- two defects in the controller test file, which had been written but never included in the Karma configuration and therefore had never been executed.
+
+Every test in both suites was run and passes, and every endpoint was exercised manually with `curl` and in a real browser.
