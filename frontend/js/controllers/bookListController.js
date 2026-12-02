@@ -12,6 +12,7 @@ angular.module("libraryApp").controller("BookListController", [
         $scope.search = "";
         $scope.category = "";
         $scope.categories = [];
+        $scope.categoryOptions = [];
         $scope.borrowingId = null;
         $scope.borrowerInput = "";
 
@@ -37,6 +38,28 @@ angular.module("libraryApp").controller("BookListController", [
         }
 
         /**
+         * Build the options shown in the filter dropdown.
+         *
+         * "All categories" is an explicit first entry that maps to the
+         * empty string, and the empty string is what "no filter" means
+         * for the API. Building the list by hand — rather than letting
+         * ng-options derive it — keeps that entry a real, selectable
+         * option. With ng-options, a model value that matches no option
+         * makes AngularJS insert a synthetic "unknown option" at the top
+         * of the list, which renders as a blank line and hides the real
+         * "All categories" label.
+         */
+        function buildCategoryOptions(categories) {
+            var options = [{ label: "All categories", value: "" }];
+
+            categories.forEach(function (category) {
+                options.push({ label: category, value: category });
+            });
+
+            $scope.categoryOptions = options;
+        }
+
+        /**
          * Load the full list of categories for the filter dropdown.
          *
          * The categories come from their own endpoint rather than from the
@@ -49,6 +72,7 @@ angular.module("libraryApp").controller("BookListController", [
             BookService.categories()
                 .then(function (categories) {
                     $scope.categories = categories;
+                    buildCategoryOptions(categories);
                 })
                 .catch(function (err) {
                     $scope.error = err.message;

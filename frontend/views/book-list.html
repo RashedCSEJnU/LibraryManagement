@@ -9,9 +9,10 @@
                ng-model="search" ng-change="onSearch()" />
     </div>
     <div class="col-12 col-md-4">
-        <select class="form-select" ng-model="category" ng-change="onCategoryChange()"
-                ng-options="c as c for c in categories">
-            <option value="">All categories</option>
+        <select class="form-select" ng-model="category" ng-change="onCategoryChange()">
+            <option ng-repeat="opt in categoryOptions"
+                    value="{{opt.value}}"
+                    ng-selected="category === opt.value">{{opt.label}}</option>
         </select>
     </div>
 </div>

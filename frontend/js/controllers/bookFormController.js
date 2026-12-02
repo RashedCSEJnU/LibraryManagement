@@ -26,6 +26,22 @@ angular.module("libraryApp").controller("BookFormController", [
         $scope.maxYear = currentYear;
 
         $scope.categories = [];
+        $scope.categoryOptions = [];
+
+        /**
+         * Rebuild the dropdown options from the category list.
+         *
+         * The options are built by hand rather than derived by ng-options
+         * so that every option carries the plain category string as its
+         * value. With ng-options the values come out as "string:Fiction",
+         * and a model value matching no option makes AngularJS insert a
+         * synthetic blank "unknown option" at the top of the list.
+         */
+        function buildCategoryOptions() {
+            $scope.categoryOptions = $scope.categories.map(function (category) {
+                return { label: category, value: category };
+            });
+        }
 
         /**
          * Add a category to the dropdown if it is not already there.
@@ -47,6 +63,7 @@ angular.module("libraryApp").controller("BookFormController", [
                     return left < right ? -1 : 1;
                 });
             }
+            buildCategoryOptions();
         }
 
         // Load the categories that exist in the library so the dropdown

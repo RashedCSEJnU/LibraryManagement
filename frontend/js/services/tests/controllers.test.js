@@ -176,6 +176,66 @@ describe("Scope regression tests", function () {
         });
     });
 
+    describe("Category filter default selection", function () {
+        it("puts All categories first and maps it to the empty string", function () {
+            var scope = $rootScope.$new();
+            $controller("BookListController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/books").respond(200, []);
+            $httpBackend.expectGET("/api/categories").respond(200, [
+                "Business", "Fiction", "General"
+            ]);
+            $httpBackend.flush();
+
+            expect(scope.categoryOptions.length).toBe(4);
+            expect(scope.categoryOptions[0].label).toBe("All categories");
+            expect(scope.categoryOptions[0].value).toBe("");
+        });
+
+        it("keeps the empty filter value as the default selection", function () {
+            var scope = $rootScope.$new();
+            $controller("BookListController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/books").respond(200, []);
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction"]);
+            $httpBackend.flush();
+
+            // The default has to match the "All categories" option exactly,
+            // otherwise the dropdown opens on a blank entry.
+            expect(scope.category).toBe("");
+            expect(scope.categoryOptions[0].value).toBe(scope.category);
+        });
+
+        it("uses the plain category string as each option value", function () {
+            var scope = $rootScope.$new();
+            $controller("BookListController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/books").respond(200, []);
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction"]);
+            $httpBackend.flush();
+
+            // ng-options would have produced values like "string:Fiction".
+            expect(scope.categoryOptions[1].value).toBe("Fiction");
+        });
+
+        it("uses plain option values in the form dropdown too", function () {
+            var scope = $rootScope.$new();
+            $controller("BookFormController", { $scope: scope });
+
+            $httpBackend.expectGET("/api/categories").respond(200, ["Fiction"]);
+            $httpBackend.flush();
+
+            var values = scope.categoryOptions.map(function (opt) {
+                return opt.value;
+            });
+            expect(values).toContain("Fiction");
+            expect(values).toContain("General");
+            values.forEach(function (value) {
+                expect(value.indexOf("string:")).toBe(-1);
+            });
+        });
+    });
+
     describe("BookListController.confirmBorrow", function () {
         it("borrows using the borrower name passed in by the template", function () {
             var scope = $rootScope.$new();
@@ -194,6 +254,12 @@ describe("Scope regression tests", function () {
                 .respond(200, { id: 3, is_borrowed: true });
 
             scope.confirmBorrow({ id: 3 }, "  Sam  ");
+
+            // confirmBorrow() reloads the list afterwards.
+            $httpBackend.expectGET("/api/books").respond(200, [
+                { id: 3, title: "Book A", author: "A", category: "Fiction",
+                  published_year: 2001, is_borrowed: true, borrower_name: "Sam" }
+            ]);
             $httpBackend.flush();
 
             expect(scope.error).toBeNull();
@@ -208,7 +274,7 @@ describe("Scope regression tests", function () {
             $httpBackend.flush();
 
             scope.confirmBorrow({ id: 3 }, "   ");
-            rootScope.$digest();
+            $rootScope.$digest();
 
             expect(scope.error).toBe("Please enter the borrower's name.");
         });

@@ -35,8 +35,11 @@
         <div class="form-field">
             <label class="form-label" for="category">Category</label>
             <select id="category" name="category" class="form-select"
-                    ng-model="book.category"
-                    ng-options="c as c for c in categories"></select>
+                    ng-model="book.category">
+                <option ng-repeat="opt in categoryOptions"
+                        value="{{opt.value}}"
+                        ng-selected="book.category === opt.value">{{opt.label}}</option>
+            </select>
         </div>
 
         <div class="form-field">
