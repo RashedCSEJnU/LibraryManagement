@@ -1,0 +1,53 @@
+body {
+    background-color: #f5f6f8;
+}
+
+.book-card {
+    transition: box-shadow 0.2s ease;
+}
+
+.book-card:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.badge-available {
+    background-color: #198754;
+}
+
+.badge-borrowed {
+    background-color: #dc3545;
+}
+
+.borrower-tag {
+    font-size: 0.8rem;
+    color: #6c757d;
+}
+
+.error-banner {
+    margin-top: 1rem;
+}
+
+.loading-overlay {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem;
+    color: #6c757d;
+}
+
+.form-field {
+    margin-bottom: 1rem;
+}
+
+/* Make action buttons stack nicely on small screens */
+@media (max-width: 576px) {
+    .book-actions .btn {
+        width: 100%;
+        margin-bottom: 0.4rem;
+    }
+}
