@@ -11,7 +11,14 @@ angular.module("libraryApp").factory("BookService", [
     function ($http, $q) {
         "use strict";
 
-        var BASE = window.LIBRARY_CONFIG.API_BASE;
+        /**
+         * Resolve the API base URL at call time rather than capturing it
+         * when the factory is created. Reading it lazily keeps the service
+         * testable and lets the config change without reloading the app.
+         */
+        function base() {
+            return window.LIBRARY_CONFIG.API_BASE;
+        }
 
         /**
          * Normalise an error response into a readable message.
@@ -37,43 +44,43 @@ angular.module("libraryApp").factory("BookService", [
                 var params = {};
                 if (search) { params.search = search; }
                 if (category) { params.category = category; }
-                return $http.get(BASE + "/books", { params: params })
+                return $http.get(base() + "/books", { params: params })
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             },
 
             get: function (id) {
-                return $http.get(BASE + "/books/" + id)
+                return $http.get(base() + "/books/" + id)
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             },
 
             create: function (book) {
-                return $http.post(BASE + "/books", book)
+                return $http.post(base() + "/books", book)
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             },
 
             update: function (id, book) {
-                return $http.put(BASE + "/books/" + id, book)
+                return $http.put(base() + "/books/" + id, book)
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             },
 
             remove: function (id) {
-                return $http.delete(BASE + "/books/" + id)
+                return $http.delete(base() + "/books/" + id)
                     .then(function () { return true; })
                     .catch(handleError);
             },
 
             borrow: function (id, borrowerName) {
-                return $http.post(BASE + "/books/" + id + "/borrow", { borrower_name: borrowerName })
+                return $http.post(base() + "/books/" + id + "/borrow", { borrower_name: borrowerName })
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             },
 
             returnBook: function (id) {
-                return $http.post(BASE + "/books/" + id + "/return")
+                return $http.post(base() + "/books/" + id + "/return")
                     .then(function (res) { return res.data; })
                     .catch(handleError);
             }
