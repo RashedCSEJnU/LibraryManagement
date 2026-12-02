@@ -72,16 +72,42 @@ python seed.py                    # creates the database with 10 sample books
 python run.py                     # serves the API on http://127.0.0.1:5000
 ```
 
+Leave this running in its own terminal.
+
 ### 2. Frontend
+
+In a second terminal:
 
 ```bash
 cd frontend
 python3 serve.py                  # serves on http://localhost:8080
 ```
 
+### 3. Open the app
+
 Open <http://localhost:8080> in a browser.
 
-> The dev server proxies `/api` to the backend, so the browser only ever talks to a single origin and no CORS configuration is required during development.
+> **Open port 8080, not 5000.** Port 5000 serves the JSON API only — it has no HTML to show. The dev server on 8080 serves the page and proxies `/api` to the backend, so the browser only ever talks to a single origin and no CORS configuration is required during development.
+
+If the backend runs on a different machine, point the dev server at it:
+
+```bash
+BACKEND_URL=http://10.0.0.5:5000 python3 serve.py
+```
+
+#### Troubleshooting
+
+**`400 Bad request version` appears in the Flask log, with binary gibberish in the request line.**
+
+The browser opened an **HTTPS** connection to the Flask dev server, which only speaks plain HTTP. The binary characters in the log are a TLS handshake being rejected — they are not an application error. Open the app over `http://localhost:8080`, not `https://`, and make sure you are on port 8080 rather than 5000.
+
+**`Cannot reach the server. Check the backend is running.`**
+
+The frontend is up but Flask is not. Start the backend (`python run.py` in `backend/`) and confirm <http://localhost:8080/api/books> returns JSON.
+
+**The page loads but the book list stays empty.**
+
+Check the browser console for a failed `/api/books` request, then request <http://localhost:8080/api/books> directly. If it 404s or 502s, the proxy cannot reach Flask — check that Flask is listening on port 5000 and that `BACKEND_URL` points at it.
 
 ---
 
@@ -141,6 +167,7 @@ Base URL: `http://127.0.0.1:5000`
 | POST   | `/api/books/<id>/borrow`        | 200     | 400, 404, 409 (already borrowed)          |
 | POST   | `/api/books/<id>/return`        | 200     | 404, 409 (already available)              |
 | GET    | `/api/health`                   | 200     | —                                         |
+| GET    | `/`                             | 200     | —                                         |
 
 ### Request and Response Format
 
@@ -191,7 +218,9 @@ The frontend is a static single-page application built on AngularJS 1.8.3 with `
 - **`/books`** — book list with search, category filter, and inline borrow/return/delete actions.
 - **`/books/new`**, **`/books/:id/edit`** — a shared form used for both creating and editing books.
 
-`config.js` resolves the API base URL automatically: an absolute `http://localhost:5000/api` when the page is opened directly from localhost, and a relative `/api` when served behind a proxy such as Nginx, Docker, or a live-preview proxy. Any static file server works, provided the backend is reachable:
+`config.js` resolves the API base URL automatically. It returns the relative path `/api`, so the browser always calls the same origin that served the page and never issues a cross-origin or mixed-content request. The only exception is a page opened directly from disk with `file://`, where no proxy exists and it falls back to an absolute `http://localhost:5000/api`.
+
+Because every deployment this project ships — the Nginx image, Docker Compose, and the local `serve.py` — proxies `/api` to the backend, this single rule is correct everywhere. Any static file server works, provided the backend is reachable:
 
 ```bash
 python3 -m http.server 8000 --directory frontend

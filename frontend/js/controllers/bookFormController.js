@@ -48,14 +48,19 @@ angular.module("libraryApp").controller("BookFormController", [
                 .finally(function () { $scope.loading = false; });
         }
 
-        $scope.save = function () {
+        // The form controller is not on this scope: the <form> sits inside
+        // an ng-if, which creates a child scope, and AngularJS publishes
+        // the named form controller onto that child scope. The template
+        // therefore passes it in as an argument (ng-submit="save(bookForm)").
+        // Reading $scope.bookForm here would be undefined and would throw.
+        $scope.save = function (form) {
             $scope.submitted = true;
             $scope.error = null;
 
             // Stop here if the browser-side validation failed. The API
             // validates independently, so this is only a fast feedback
             // layer, not the source of truth.
-            if ($scope.bookForm.$invalid) {
+            if (form && form.$invalid) {
                 return;
             }
 

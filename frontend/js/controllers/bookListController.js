@@ -76,11 +76,18 @@ angular.module("libraryApp").controller("BookListController", [
             $scope.borrowerInput = "";
         };
 
-        $scope.confirmBorrow = function (book) {
-            if (!$scope.borrowerInput || !$scope.borrowerInput.trim()) {
+        // The borrower name is passed in by the template rather than read
+        // from $scope.borrowerInput: the input lives inside the ng-repeat,
+        // which has its own child scope, so what the user types is written
+        // to that child scope and this scope's copy stays empty.
+        $scope.confirmBorrow = function (book, borrowerInput) {
+            var name = (borrowerInput || "").trim();
+            if (!name) {
+                $scope.error = "Please enter the borrower's name.";
                 return;
             }
-            BookService.borrow(book.id, $scope.borrowerInput.trim())
+            $scope.error = null;
+            BookService.borrow(book.id, name)
                 .then(function () {
                     $scope.borrowingId = null;
                     $scope.borrowerInput = "";

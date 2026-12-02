@@ -12,7 +12,7 @@ module.exports = function (config) {
             "js/services/bookService.js",
             "js/controllers/bookListController.js",
             "js/controllers/bookFormController.js",
-            "js/tests/bookService.test.js"
+            "js/services/tests/bookService.test.js"
         ],
         exclude: [],
         preprocessors: {},

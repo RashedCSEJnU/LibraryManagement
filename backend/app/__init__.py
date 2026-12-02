@@ -44,6 +44,20 @@ def create_app(test_config: dict | None = None) -> Flask:
     def health():
         return jsonify({"status": "ok"}), 200
 
+    @app.route("/")
+    def index():
+        """Point callers at the API and the frontend.
+
+        The backend is an API-only service, so hitting "/" used to return a
+        bare 404. It now explains where the endpoints actually live.
+        """
+        return jsonify({
+            "service": "Library Book Manager API",
+            "api": "/api/books",
+            "health": "/api/health",
+            "frontend": "http://localhost:8080",
+        }), 200
+
     @app.errorhandler(404)
     def not_found(error):
         return jsonify({"error": "Resource not found"}), 404
