@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 
 from .db import get_db, row_to_dict
-from .validators import parse_json_object, validate_book_payload
+from .validators import parse_json_object, validate_book_payload, validate_borrow_payload
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -142,3 +142,70 @@ def delete_book(book_id: int):
 
     # HTTP 204 must have an empty body.
     return "", 204
+
+
+@bp.route("/books/<int:book_id>/borrow", methods=["POST"])
+def borrow_book(book_id: int):
+    """Borrow an available book.
+
+    The availability check and the state change are a single conditional
+    UPDATE, so two simultaneous requests cannot both succeed. If no row
+    was updated the book either does not exist or is already borrowed.
+    """
+    db = get_db()
+
+    data, err = parse_json_object(request)
+    if err:
+        return _error(err, 400)
+
+    borrower_name, err = validate_borrow_payload(data)
+    if err:
+        return _error(err, 400)
+
+    cursor = db.execute(
+        """
+        UPDATE books
+        SET is_borrowed = 1, borrower_name = ?
+        WHERE id = ? AND is_borrowed = 0
+        """,
+        (borrower_name, book_id),
+    )
+    db.commit()
+
+    if cursor.rowcount == 0:
+        row = db.execute("SELECT id FROM books WHERE id = ?", (book_id,)).fetchone()
+        if row is None:
+            return _error("Book not found", 404)
+        return _error("Book is already borrowed", 409)
+
+    updated = db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    return jsonify(row_to_dict(updated)), 200
+
+
+@bp.route("/books/<int:book_id>/return", methods=["POST"])
+def return_book(book_id: int):
+    """Return a borrowed book.
+
+    Mirrors :func:`borrow_book`: the update only matches a row that is
+    currently borrowed, so returning an available book is a 409.
+    """
+    db = get_db()
+
+    cursor = db.execute(
+        """
+        UPDATE books
+        SET is_borrowed = 0, borrower_name = NULL
+        WHERE id = ? AND is_borrowed = 1
+        """,
+        (book_id,),
+    )
+    db.commit()
+
+    if cursor.rowcount == 0:
+        row = db.execute("SELECT id FROM books WHERE id = ?", (book_id,)).fetchone()
+        if row is None:
+            return _error("Book not found", 404)
+        return _error("Book is already available (not borrowed)", 409)
+
+    updated = db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    return jsonify(row_to_dict(updated)), 200
